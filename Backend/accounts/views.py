@@ -17,6 +17,8 @@ from rest_framework_simplejwt.views import (
 )
 from rest_framework import viewsets
 
+from django.db import transaction
+
 from .models import Address
 
 from .serializers import (
@@ -43,19 +45,37 @@ class RegisterView(generics.GenericAPIView):
 
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
-    # throttle_classes = [RegisterThrottle]
+    throttle_classes = [RegisterThrottle]
 
+    @transaction.atomic #either all opoerations succeed or none of them do, maintaining data integrity.
     def post(self, request):
 
         serializer = self.get_serializer(data=request.data)
 
         serializer.is_valid(raise_exception=True)
 
+        email = serializer.validated_data["email"]
+
+        # Delete existing unverified customer only.
+        User.objects.filter(
+            email__iexact=email,
+            is_email_verified=False,
+            is_staff=False,
+            is_superuser=False,
+            is_active=True,
+            role="customer"
+        ).delete()
+
+        # Create new user.
         user = serializer.save()
 
+        # Send new OTP.
         send_verification_otp(user)
 
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED
+        )
 
 
 # =========================================================

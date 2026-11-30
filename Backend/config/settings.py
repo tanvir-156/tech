@@ -140,12 +140,12 @@ DATABASES = {
 # =========================================================
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        "NAME": (
-            "django.contrib.auth.password_validation."
-            "UserAttributeSimilarityValidator"
-        ),
-    },
+    # {
+    #     "NAME": (
+    #         "django.contrib.auth.password_validation."
+    #         "UserAttributeSimilarityValidator"
+    #     ),
+    # },
     {
         "NAME": ("django.contrib.auth.password_validation." "MinimumLengthValidator"),
     },
@@ -288,3 +288,4 @@ SSLCOMMERZ_FRONTEND_URL = os.getenv(
 # =========================================================
 
 FRONTEND_URL = os.getenv("FRONTEND_URL", SSLCOMMERZ_FRONTEND_URL).rstrip("/")
+

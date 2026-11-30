@@ -111,6 +111,7 @@ class OrderSerializer(serializers.ModelSerializer):
             'discount',
             'discount_code',
             'discount_amount',
+            'delivery_charge',
             'total_amount',
 
             'status',
@@ -153,7 +154,10 @@ class CheckoutSerializer(serializers.Serializer):
     )
 
     shipping_road = serializers.CharField(
-        max_length=200
+        max_length=200, 
+        required=False,
+        allow_blank=True,
+        default='' 
     )
 
     shipping_division = serializers.ChoiceField(

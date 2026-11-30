@@ -76,7 +76,13 @@ export default function Account() {
           </View>
         )}
         <Card padded={false} style={{ paddingHorizontal: 14 }}>
-          <MenuRow icon="receipt-outline" title="My Orders" onPress={() => nav.navigate('Orders')} />
+         {user && (
+            <MenuRow
+              icon="receipt-outline"
+              title="My Orders"
+              onPress={() => nav.navigate('Orders')}
+            />
+          )}
           <MenuRow icon="heart-outline" title="Wishlist" badge={wishlist?.items.length} onPress={() => nav.navigate('Wishlist')} />
           <MenuRow icon="git-compare-outline" title="Compare" badge={compareIds.length} onPress={() => nav.navigate('Compare')} />
           {user && (
@@ -92,8 +98,10 @@ export default function Account() {
           <MenuRow icon="notifications-outline" title="Notifications" onPress={() => nav.navigate('Notifications')} />
           <MenuRow icon="help-circle-outline" title="Help & Support" onPress={() => nav.navigate('Help')} />
           <MenuRow icon="information-circle-outline" title="About TechNest" onPress={() => nav.navigate('About')} />
-          <MenuRow icon="server-outline" title="Server settings" onPress={() => nav.navigate('ServerSettings')} />
+          <MenuRow icon="server-outline" title="Server settings" onPress={() => nav.navigate('ServerSettings')} last />
+          
           <MenuRow icon="shield-checkmark-outline" title="Staff & admin panel" subtitle="For TechNest team members" onPress={() => nav.navigate('StaffLogin')} last />
+          
         </Card>
 
         {user && (

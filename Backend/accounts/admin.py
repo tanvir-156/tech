@@ -14,7 +14,7 @@ class OwnerOnlyAdminMixin:
     def has_view_permission(self, request, obj=None):
         return self.has_module_permission(request)
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request, obj=None):
         return self.has_module_permission(request)
 
     def has_change_permission(self, request, obj=None):
@@ -30,6 +30,7 @@ class AccountAdmin(OwnerOnlyAdminMixin, admin.ModelAdmin):
     list_filter = ("is_active", "is_staff", "is_superuser")
     search_fields = ("email", "first_name", "last_name", "phone")
     readonly_fields = ("password", "last_login", "date_joined")
+
     exclude = (
         "email_otp",
         "email_otp_created_at",
@@ -40,11 +41,10 @@ class AccountAdmin(OwnerOnlyAdminMixin, admin.ModelAdmin):
     )
 
     def has_add_permission(self, request):
-        # Staff creation in the console validates and hashes the initial password.
         return False
 
     def has_delete_permission(self, request, obj=None):
-        return False
+        return self.has_module_permission(request)
 
 
 admin.site.unregister(Group)

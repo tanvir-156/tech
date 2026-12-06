@@ -102,7 +102,7 @@ export default function More() {
         ))}
 
         <Card padded={false} style={{ paddingHorizontal: 14, marginTop: 18 }}>
-          <MenuRow icon="server-outline" title="Server settings" onPress={() => nav.navigate('ServerSettings')} />
+          {/* <MenuRow icon="server-outline" title="Server settings" onPress={() => nav.navigate('ServerSettings')} /> */}
           <MenuRow
             icon="log-out-outline"
             title="Sign out of admin"

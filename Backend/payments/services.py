@@ -100,7 +100,7 @@ def create_gateway_session(payment):
         and backend_url.startswith((
             'http://localhost:',
             'http://127.0.0.1:',
-            'http://10.73.103.242:8000',
+            'http://10.224.150.242:8000',
         ))
     )
 
@@ -1055,6 +1055,6 @@ def frontend_result_url(transaction_id, result):
     })
 
     return (
-        'exp://10.73.103.242:8081/--/payment-result'
+        'exp://10.224.150.242:8081/--/payment-result'
         f'?{query}'
     )

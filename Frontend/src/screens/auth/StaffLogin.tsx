@@ -46,7 +46,7 @@ export default function StaffLogin() {
       )}
       <Button title="Open admin workspace" onPress={submit} loading={busy} icon="shield-checkmark-outline" />
       <View style={{ height: 12 }} />
-      <Button title="Server settings" variant="ghost" small onPress={() => nav.navigate('ServerSettings')} />
+      {/* <Button title="Server settings" variant="ghost" small onPress={() => nav.navigate('ServerSettings')} /> */}
     </AuthLayout>
   );
 }

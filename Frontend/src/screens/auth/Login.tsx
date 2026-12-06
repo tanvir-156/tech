@@ -79,13 +79,13 @@ export default function Login() {
       </View>
       <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 22 }} />
       
-      <Button title="Staff & admin sign in" variant="ghost" icon="shield-checkmark-outline" onPress={() => nav.navigate('StaffLogin')} small />
+      {/* <Button title="Staff & admin sign in" variant="ghost" icon="shield-checkmark-outline" onPress={() => nav.navigate('StaffLogin')} small /> */}
      
-      <Pressable onPress={() => nav.navigate('ServerSettings')} style={{ alignSelf: 'center', marginTop: 16 }}>
+      {/* <Pressable onPress={() => nav.navigate('ServerSettings')} style={{ alignSelf: 'center', marginTop: 16 }}>
         <T size={12} color={colors.muted}>
           Server settings
         </T>
-      </Pressable>
+      </Pressable> */}
     </AuthLayout>
   );
 }

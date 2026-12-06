@@ -1,5 +1,10 @@
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
-import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -9,15 +14,17 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 
 import { colors, gradients, radius } from '../../theme';
+
 import {
   Button,
   Card,
-  Chip,
   Empty,
   Img,
   Input,
@@ -30,6 +37,7 @@ import {
 
 import { api, endpoints, withQuery } from '../../lib/api';
 import { useDebounced } from '../../lib/hooks';
+
 import {
   asList,
   errorMessage,
@@ -37,6 +45,7 @@ import {
   num,
   pcLabels,
   pcRequired,
+  specSections,
 } from '../../lib/format';
 
 import { useAuth } from '../../store/Auth';
@@ -48,9 +57,18 @@ import type {
   Compatibility,
   PcBuild,
   PcVariant,
+  Product,
+  Page,
 } from '../../types';
 
-const SLOT_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+// =====================================================
+// COMPONENT ICONS
+// =====================================================
+
+const SLOT_ICON: Record<
+  string,
+  keyof typeof Ionicons.glyphMap
+> = {
   cpu: 'hardware-chip-outline',
   cpu_cooler: 'snow-outline',
   motherboard: 'albums-outline',
@@ -71,6 +89,10 @@ const SLOT_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 const SLOT_ORDER = Object.keys(pcLabels);
 
+// =====================================================
+// PC BUILDER
+// =====================================================
+
 export default function PCBuilder() {
   const nav = useNav();
   const insets = useSafeAreaInsets();
@@ -90,10 +112,11 @@ export default function PCBuilder() {
   const [name, setName] = useState('');
   const [picker, setPicker] = useState<string | null>(null);
 
-  // Edit build name
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editBuildId, setEditBuildId] = useState<number | null>(null);
+
+  const actionLock = useRef(false);
 
   const active =
     builds.find((b) => b.id === activeId) ??
@@ -134,6 +157,7 @@ export default function PCBuilder() {
       setLoading(false);
       setBuilds([]);
       setActiveId(null);
+      setPicker(null);
       return;
     }
 
@@ -176,8 +200,9 @@ export default function PCBuilder() {
   // =====================================================
 
   const run = async (fn: () => Promise<void>) => {
-    if (busy) return;
+    if (actionLock.current) return;
 
+    actionLock.current = true;
     setBusy(true);
 
     try {
@@ -185,6 +210,7 @@ export default function PCBuilder() {
     } catch (e) {
       toast(errorMessage(e), 'error');
     } finally {
+      actionLock.current = false;
       setBusy(false);
     }
   };
@@ -306,6 +332,11 @@ export default function PCBuilder() {
     run(async () => {
       if (!active || !picker) return;
 
+      if (Number(variant.stock) <= 0) {
+        toast('This component is out of stock.', 'info');
+        return;
+      }
+
       await api(
         `${endpoints.pcBuilds}${active.id}/components/`,
         {
@@ -320,6 +351,8 @@ export default function PCBuilder() {
 
       setPicker(null);
       await load();
+
+      toast('Component added successfully.', 'success');
     });
 
   // =====================================================
@@ -451,9 +484,7 @@ export default function PCBuilder() {
           />
         }
       >
-        {/* ============================================
-            SAVED BUILDS
-           ============================================ */}
+        {/* SAVED BUILDS */}
 
         {builds.length > 0 && (
           <View style={styles.savedBuilds}>
@@ -478,6 +509,7 @@ export default function PCBuilder() {
                 >
                   <Pressable
                     onPress={() => setActiveId(build.id)}
+                    disabled={busy}
                     style={styles.buildSelect}
                   >
                     <Ionicons
@@ -508,6 +540,7 @@ export default function PCBuilder() {
 
                   <Pressable
                     onPress={() => openEdit(build)}
+                    disabled={busy}
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={`Rename ${build.name}`}
@@ -524,6 +557,7 @@ export default function PCBuilder() {
 
                   <Pressable
                     onPress={() => deleteBuild(build)}
+                    disabled={busy}
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${build.name}`}
@@ -541,9 +575,7 @@ export default function PCBuilder() {
           </View>
         )}
 
-        {/* ============================================
-            CREATE BUILD
-           ============================================ */}
+        {/* CREATE BUILD */}
 
         <Card style={{ marginBottom: 14 }}>
           <T
@@ -581,14 +613,10 @@ export default function PCBuilder() {
           </View>
         </Card>
 
-        {/* ============================================
-            ACTIVE BUILD
-           ============================================ */}
+        {/* ACTIVE BUILD */}
 
         {active && (
           <>
-            {/* ACTIVE BUILD NAME */}
-
             <View style={styles.activeBuildHeader}>
               <View style={{ flex: 1 }}>
                 <T size={11.5} color={colors.muted}>
@@ -602,6 +630,7 @@ export default function PCBuilder() {
 
               <Pressable
                 onPress={() => openEdit(active)}
+                disabled={busy}
                 style={styles.activeEditButton}
               >
                 <Ionicons
@@ -698,9 +727,7 @@ export default function PCBuilder() {
               </View>
             )}
 
-            {/* ========================================
-                COMPONENT SLOTS
-               ======================================== */}
+            {/* COMPONENT SLOTS */}
 
             <View style={{ gap: 10 }}>
               {SLOT_ORDER.map((type) => {
@@ -728,7 +755,7 @@ export default function PCBuilder() {
                         </View>
                       )}
 
-                      <View style={{ flex: 1 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={styles.componentTitleRow}>
                           <T
                             size={11.5}
@@ -805,9 +832,7 @@ export default function PCBuilder() {
               })}
             </View>
 
-            {/* ========================================
-                TOTAL AND CART
-               ======================================== */}
+            {/* TOTAL AND CART */}
 
             <Card style={{ marginTop: 16 }}>
               <View style={styles.totalRow}>
@@ -853,9 +878,7 @@ export default function PCBuilder() {
         )}
       </ScrollView>
 
-      {/* ==============================================
-          EDIT BUILD NAME SHEET
-         ============================================== */}
+      {/* EDIT BUILD NAME SHEET */}
 
       <Sheet
         visible={editOpen}
@@ -919,6 +942,7 @@ export default function PCBuilder() {
         type={picker}
         onClose={() => setPicker(null)}
         onSelect={addPart}
+        busy={busy}
       />
     </View>
   );
@@ -932,17 +956,40 @@ function Picker({
   type,
   onClose,
   onSelect,
+  busy,
 }: {
   type: string | null;
   onClose: () => void;
   onSelect: (v: PcVariant) => void;
+  busy: boolean;
 }) {
+  const nav = useNav();
+  const toast = useToast();
+  const isFocused = useIsFocused();
+
   const [q, setQ] = useState('');
   const term = useDebounced(q.trim(), 350);
 
   const [items, setItems] = useState<PcVariant[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const [openingProduct, setOpeningProduct] = useState(false);
+
+  const [specItem, setSpecItem] = useState<PcVariant | null>(null);
+  const [specProduct, setSpecProduct] = useState<Product | null>(null);
+  const [specLoading, setSpecLoading] = useState(false);
+  const [specError, setSpecError] = useState('');
+
+  const openingLock = useRef(false);
+
+  const productCache = useRef(
+    new Map<number, Product>()
+  );
+
+  // =====================================================
+  // LOAD COMPONENTS
+  // =====================================================
 
   useEffect(() => {
     if (!type) return;
@@ -981,114 +1028,496 @@ function Picker({
     };
   }, [type, term]);
 
+  // =====================================================
+  // RESET ONLY WHEN PICKER IS CLOSED
+  // =====================================================
+
   useEffect(() => {
     if (!type) {
       setQ('');
+      setItems([]);
+      setSpecItem(null);
+      setSpecProduct(null);
+      setSpecError('');
+      setSpecLoading(false);
+      productCache.current.clear();
     }
   }, [type]);
 
+  // =====================================================
+  // GET ACTUAL PRODUCT INFORMATION
+  // =====================================================
+
+  const getProduct = useCallback(
+    async (item: PcVariant): Promise<Product> => {
+      const cached = productCache.current.get(item.product_id);
+
+      if (cached) {
+        return cached;
+      }
+
+      let page = 1;
+
+      while (true) {
+        const response = await api<Page<Product> | Product[]>(
+          withQuery(endpoints.products, {
+            search: item.product_name,
+            page_size: 40,
+            page,
+          }),
+          { auth: false }
+        );
+
+        const products = asList<Product>(response);
+
+        const matched = products.find(
+          (p) => Number(p.id) === Number(item.product_id)
+        );
+
+        if (matched) {
+          const product = await api<Product>(
+            `${endpoints.products}${encodeURIComponent(matched.slug)}/`,
+            { auth: false }
+          );
+
+          productCache.current.set(item.product_id, product);
+
+          return product;
+        }
+
+        if (Array.isArray(response) || !response.next) {
+          break;
+        }
+
+        page += 1;
+      }
+
+      throw new Error('Product information could not be found.');
+    },
+    []
+  );
+
+  // =====================================================
+  // OPEN PRODUCT DETAILS
+  // =====================================================
+
+  const openProduct = async (item: PcVariant) => {
+    if (openingLock.current || busy) return;
+
+    openingLock.current = true;
+    setOpeningProduct(true);
+
+    try {
+      const product = await getProduct(item);
+
+      // Keep the current component type and search text.
+      // The picker will hide when PC Builder loses focus.
+      // When the user goes back, it will reopen automatically.
+
+      nav.navigate('ProductDetail', {
+        slug: product.slug,
+        id: product.id,
+        name: product.name,
+      });
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      openingLock.current = false;
+      setOpeningProduct(false);
+    }
+  };
+
+  // =====================================================
+  // OPEN SPECIFICATIONS ON LONG PRESS
+  // =====================================================
+
+  const openSpecifications = (item: PcVariant) => {
+    if (openingLock.current || busy) return;
+
+    setSpecProduct(null);
+    setSpecError('');
+    setSpecLoading(true);
+    setSpecItem(item);
+  };
+
+  // =====================================================
+  // LOAD SPECIFICATIONS
+  // =====================================================
+
+  useEffect(() => {
+    if (!specItem) return;
+
+    let live = true;
+
+    getProduct(specItem)
+      .then((product) => {
+        if (live) {
+          setSpecProduct(product);
+        }
+      })
+      .catch((e) => {
+        if (live) {
+          setSpecError(errorMessage(e));
+        }
+      })
+      .finally(() => {
+        if (live) {
+          setSpecLoading(false);
+        }
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [specItem, getProduct]);
+
+  // =====================================================
+  // CLOSE SPECIFICATIONS
+  // =====================================================
+
+  const closeSpecifications = () => {
+    setSpecItem(null);
+    setSpecProduct(null);
+    setSpecError('');
+    setSpecLoading(false);
+  };
+
+  const sections = specSections(
+    specProduct?.specification
+  );
+
+  // =====================================================
+  // COMPONENT PICKER SHEET
+  // =====================================================
+
   return (
     <Sheet
-      visible={Boolean(type)}
-      onClose={onClose}
+      visible={Boolean(type) && isFocused}
+      onClose={() => {
+        if (specItem) {
+          closeSpecifications();
+        } else if (!openingLock.current && !busy) {
+          onClose();
+        }
+      }}
       title={
-        type
+        specItem
+          ? 'Product Specifications'
+          : type
           ? `Choose ${pcLabels[type]}`
           : ''
       }
       tall
     >
-      <View
-        style={{
-          paddingHorizontal: 16,
-          paddingBottom: 8,
-        }}
-      >
-        <SearchBar
-          value={q}
-          onChangeText={setQ}
-          placeholder="Search parts…"
-        />
-      </View>
+      {specItem ? (
+        // ===============================================
+        // SPECIFICATIONS POPUP
+        // ===============================================
 
-      {loading ? (
-        <Loader style={{ padding: 40 }} />
-      ) : error ? (
-        <T
-          color={colors.danger}
-          align="center"
-          style={{ padding: 24 }}
-        >
-          {error}
-        </T>
-      ) : items.length === 0 ? (
-        <Empty
-          icon="search-outline"
-          title="No parts found"
-          message="No products are mapped to this component yet."
-        />
-      ) : (
-        <FlatList
-          scrollEnabled={false}
-          data={items}
-          keyExtractor={(i) => String(i.id)}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() =>
-                item.stock > 0 &&
-                onSelect(item)
-              }
-              style={[
-                styles.partRow,
-                item.stock <= 0 && {
-                  opacity: 0.5,
-                },
-              ]}
+        <View style={styles.specContent}>
+          <Pressable
+            onPress={closeSpecifications}
+            style={styles.specBack}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={18}
+              color={colors.primary}
+            />
+
+            <T
+              size={12}
+              weight="bold"
+              color={colors.primary}
             >
-              <Img
-                uri={item.image}
-                style={styles.pickerImage}
-              />
+              Back to components
+            </T>
+          </Pressable>
 
-              <View style={{ flex: 1 }}>
-                <T
-                  size={12.5}
-                  weight="medium"
-                  numberOfLines={2}
+          <T
+            size={15}
+            weight="bold"
+            style={{ marginBottom: 16 }}
+          >
+            {specItem.product_name}
+          </T>
+
+          {specLoading ? (
+            <Loader style={{ padding: 30 }} />
+          ) : specError ? (
+            <T
+              color={colors.danger}
+              align="center"
+              style={{ padding: 20 }}
+            >
+              {specError}
+            </T>
+          ) : sections.length === 0 ? (
+            <Empty
+              icon="list-outline"
+              title="No specifications yet"
+              message="Specifications are not available for this product."
+            />
+          ) : (
+            <View style={{ gap: 16 }}>
+              {sections.map((section, sectionIndex) => (
+                <View
+                  key={`${section.title}-${sectionIndex}`}
                 >
-                  {item.product_name}
-                </T>
+                  <T
+                    size={13}
+                    weight="bold"
+                    color={colors.primary}
+                    style={{ marginBottom: 8 }}
+                  >
+                    {section.title}
+                  </T>
 
-                <T size={11} color={colors.muted}>
-                  {[
-                    item.brand,
-                    item.ram,
-                    item.storage,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </T>
+                  <Card
+                    padded={false}
+                    style={{ overflow: 'hidden' }}
+                  >
+                    {section.rows.map(
+                      ([key, value], index) => (
+                        <View
+                          key={`${key}-${index}`}
+                          style={[
+                            styles.specRow,
+                            index % 2 === 0 &&
+                              styles.specAlternateRow,
+                            index !== section.rows.length - 1 &&
+                              styles.specDivider,
+                          ]}
+                        >
+                          <T
+                            size={12}
+                            color={colors.muted}
+                            style={{ width: '38%' }}
+                          >
+                            {key}
+                          </T>
 
-                <T
-                  size={13}
-                  weight="bold"
-                  color={colors.primary}
-                >
-                  {money(num(item.discounted_price))}
-                  {item.stock <= 0
-                    ? '  · Out of stock'
-                    : ''}
-                </T>
-              </View>
+                          <T
+                            size={12}
+                            weight="medium"
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                            }}
+                          >
+                            {value}
+                          </T>
+                        </View>
+                      )
+                    )}
+                  </Card>
+                </View>
+              ))}
+            </View>
+          )}
 
+          <Button
+            title="Close Specifications"
+            variant="ghost"
+            onPress={closeSpecifications}
+            style={{ marginTop: 20 }}
+          />
+        </View>
+      ) : (
+        // ===============================================
+        // COMPONENT LIST
+        // ===============================================
+
+        <>
+          <View style={styles.pickerHeader}>
+            <SearchBar
+              value={q}
+              onChangeText={setQ}
+              placeholder="Search parts…"
+            />
+
+            {/* INTERACTION HINTS */}
+
+            <View style={styles.hintBox}>
               <Ionicons
-                name="add-circle"
-                size={26}
+                name="information-circle-outline"
+                size={19}
                 color={colors.primary}
               />
-            </Pressable>
+
+              <View style={{ flex: 1, gap: 4 }}>
+                <T size={11} color={colors.text2}>
+                  Tap product name to view details.
+                </T>
+
+                <T size={11} color={colors.text2}>
+                  Long-press name to view specifications.
+                </T>
+
+                <T size={11} color={colors.text2}>
+                  Tap + to add a component.
+                </T>
+              </View>
+            </View>
+          </View>
+
+          {/* OPENING PRODUCT LOADING MESSAGE */}
+
+          {openingProduct && (
+            <View style={styles.openingMessage}>
+              <T size={12} color={colors.primary}>
+                Opening product details…
+              </T>
+            </View>
           )}
-        />
+
+          {/* COMPONENTS */}
+
+          {loading ? (
+            <Loader style={{ padding: 40 }} />
+          ) : error ? (
+            <T
+              color={colors.danger}
+              align="center"
+              style={{ padding: 24 }}
+            >
+              {error}
+            </T>
+          ) : items.length === 0 ? (
+            <Empty
+              icon="search-outline"
+              title="No parts found"
+              message="No products are mapped to this component yet."
+            />
+          ) : (
+            <FlatList
+              scrollEnabled={false}
+              data={items}
+              keyExtractor={(i) => String(i.id)}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const unavailable = Number(item.stock) <= 0;
+
+                const addDisabled =
+                  unavailable || busy || openingProduct;
+
+                const detailDisabled =
+                  openingProduct || busy;
+
+                return (
+                  <View style={styles.partRow}>
+
+                    {/* PRODUCT IMAGE */}
+
+                    <Img
+                      uri={item.image}
+                      style={styles.pickerImage}
+                    />
+
+                    <View style={{ flex: 1, minWidth: 0 }}>
+
+                      {/* PRODUCT NAME LINK */}
+
+                      <Pressable
+                        onPress={() => void openProduct(item)}
+                        onLongPress={() =>
+                          openSpecifications(item)
+                        }
+                        delayLongPress={450}
+                        disabled={detailDisabled}
+                        accessibilityRole="link"
+                        accessibilityLabel={item.product_name}
+                        accessibilityHint="Tap for details. Long press for specifications."
+                        style={({ pressed }) => ({
+                          opacity: pressed ? 0.65 : 1,
+                        })}
+                      >
+                        <T
+                          size={12.5}
+                          weight="medium"
+                          color="#2563EB"
+                          numberOfLines={3}
+                          style={styles.productLink}
+                        >
+                          {item.product_name}
+                        </T>
+                      </Pressable>
+
+                      {/* BRAND AND VARIANT */}
+
+                      <T
+                        size={11}
+                        color={colors.muted}
+                        style={{ marginTop: 4 }}
+                      >
+                        {[
+                          item.brand,
+                          item.ram,
+                          item.storage,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </T>
+
+                      {/* PRODUCT PRICE */}
+
+                      <T
+                        size={13}
+                        weight="bold"
+                        color={colors.primary}
+                        style={{ marginTop: 4 }}
+                      >
+                        {money(num(item.discounted_price))}
+                      </T>
+
+                      {/* OUT OF STOCK */}
+
+                      {unavailable && (
+                        <T
+                          size={10.5}
+                          color={colors.danger}
+                          style={{ marginTop: 3 }}
+                        >
+                          Out of stock
+                        </T>
+                      )}
+                    </View>
+
+                    {/* ADD BUTTON */}
+
+                    <Pressable
+                      onPress={() => onSelect(item)}
+                      disabled={addDisabled}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add ${item.product_name}`}
+                      accessibilityState={{
+                        disabled: addDisabled,
+                      }}
+                      style={({ pressed }) => [
+                        styles.pickerAddButton,
+                        unavailable &&
+                          styles.pickerAddDisabled,
+                        (pressed || busy || openingProduct) && {
+                          opacity: 0.6,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="add"
+                        size={23}
+                        color={
+                          unavailable
+                            ? colors.muted
+                            : colors.white
+                        }
+                      />
+                    </Pressable>
+                  </View>
+                );
+              }}
+            />
+          )}
+        </>
       )}
     </Sheet>
   );
@@ -1191,6 +1620,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexWrap: 'wrap',
   },
 
   componentImage: {
@@ -1231,18 +1661,101 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
 
+  // =====================================================
+  // COMPONENT PICKER STYLES
+  // =====================================================
+
+  pickerHeader: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+  },
+
+  hintBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: colors.primarySoft,
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 10,
+  },
+
+  openingMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 10,
+    gap: 8,
+  },
+
   partRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
 
   pickerImage: {
-    width: 52,
-    height: 52,
+    width: 60,
+    height: 60,
     borderRadius: 10,
     backgroundColor: '#FAFAFC',
+  },
+
+  productLink: {
+    textDecorationLine: 'underline',
+    lineHeight: 19,
+  },
+
+  pickerAddButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  pickerAddDisabled: {
+    backgroundColor: colors.border,
+    opacity: 0.6,
+  },
+
+  // =====================================================
+  // SPECIFICATIONS POPUP STYLES
+  // =====================================================
+
+  specContent: {
+    padding: 16,
+    paddingBottom: 24,
+  },
+
+  specBack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 16,
+    alignSelf: 'flex-start',
+  },
+
+  specRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: colors.white,
+  },
+
+  specAlternateRow: {
+    backgroundColor: '#FAFAFC',
+  },
+
+  specDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
 });
